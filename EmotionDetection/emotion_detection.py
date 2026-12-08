@@ -141,7 +141,8 @@ def emotion_detector(text):
     if not isinstance(text, str) or not text.strip():
         return INVALID_TEXT
     if not APIKEY:
-        # OFFLINE FALLBACK: this environment has no Watson credentials.
+        # OFFLINE FALLBACK: this environment has no Watson credentials, so the
+        # call cannot succeed and the lexicon below is used straight away.
         return offline_emotion(text)
     try:
         response = natural_language_understanding.analyze(
@@ -151,8 +152,11 @@ def emotion_detector(text):
         response = response.get_result() if hasattr(response, 'get_result') else response
         return format_emotion(response['emotions']['document']['emotion'])
     except ApiException as error:
+        # A 400 from the Watson service means the request itself was rejected,
+        # for instance because the text is invalid.  The IBM IAM token endpoint
+        # also answers with a 400 when the credentials are missing or wrong,
+        # and that case is a credential problem, not an invalid text.
         if error.code == 400 and not is_credential_error(error):
-            # The service rejected the request itself, e.g. an invalid text.
             return INVALID_TEXT
         # OFFLINE FALLBACK: Watson could not be reached or not authenticated.
         return offline_emotion(text)
