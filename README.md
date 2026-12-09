@@ -1,4 +1,4 @@
-# Final project - Emotion Detection with IBM Watson Natural Language Understanding
+# Final project - Emotion Detection with the IBM Watson NLP EmotionPredict service
 
 This repository is the **Final project** for the IBM "AI Application Development"
 course. It detects the emotions contained in a piece of text and serves the
@@ -6,12 +6,15 @@ result through a small Flask web application.
 
 ## What the project does
 
-- `EmotionDetection/emotion_detection.py` calls the IBM Watson Natural Language
-  Understanding service (`emotions` feature) and returns the five emotion
-  scores - `anger`, `disgust`, `fear`, `joy`, `sadness` - together with the
-  name of the `dominant_emotion`.
-- `server.py` is a Flask application that renders an HTML form. Submitting a
-  sentence shows the detected emotion, and an empty input is reported with
+- `EmotionDetection/emotion_detection.py` sends the text to the `EmotionPredict`
+  endpoint of the IBM Watson NLP lab service with a plain REST request. The text
+  travels as `raw_document` and the required model id is sent in the
+  `grpc-metadata-mm-model-id` header. The function returns the five emotion
+  scores - `anger`, `disgust`, `fear`, `joy`, `sadness` - together with the name
+  of the `dominant_emotion`.
+- `server.py` is a Flask application. The root route renders `index.html` and the
+  `/emotionDetector` endpoint answers the request of the browser script with the
+  five emotion scores and the dominant emotion. An empty input is reported with
   `Invalid text! Please try again!`. The server also runs `pylint` on its own
   source file and reports the resulting score.
 - `EmotionDetection/test_emotion_detection.py` contains the unit tests for the
@@ -25,6 +28,8 @@ EmotionDetection/__init__.py
 EmotionDetection/emotion_detection.py
 EmotionDetection/test_emotion_detection.py
 server.py
+templates/index.html
+static/mywebscript.js
 ```
 
 ## How to run
@@ -33,13 +38,7 @@ Create a virtual environment and install the dependencies:
 
 ```bash
 python3 -m venv venv
-venv/bin/pip install ibm-watson ibm-cloud-sdk-core pylint flask
-```
-
-Export your IBM Cloud Watson API key so the service can be reached:
-
-```bash
-export WATSON_APIKEY="your-api-key"
+venv/bin/pip install requests flask pylint
 ```
 
 Run the unit tests:
@@ -64,9 +63,10 @@ Both files are rated **10.00/10** by `pylint`.
 
 ## Note on the offline fallback
 
-This environment has no IBM Watson API key, so the module keeps a small
-documented offline fallback: when the Watson call cannot be completed, the text
-is scored with a built-in lexicon that returns the same dictionary shape (the
-five emotion scores as floats between 0 and 1 plus `dominant_emotion`). The
-Watson call remains the primary path and is used as soon as a valid
-`WATSON_APIKEY` is exported.
+The `EmotionPredict` lab endpoint is only reachable from inside the IBM lab
+network, so the request cannot be completed from an ordinary machine. The module
+therefore keeps a small documented offline fallback: when the request cannot be
+completed the text is scored with a built-in lexicon that returns the same
+dictionary shape (the five emotion scores as floats between 0 and 1 plus
+`dominant_emotion`). The service call stays the primary path and is used as
+soon as the endpoint can be reached.

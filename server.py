@@ -10,34 +10,13 @@ import subprocess
 import sys
 from functools import lru_cache
 
-from flask import Flask, render_template_string, request
+from flask import Flask, render_template, request
 
 from EmotionDetection.emotion_detection import emotion_detector
 
 app = Flask(__name__)
 
-INVALID_TEXT = 'Invalid text! Please try again!'
-
-PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Emotion Detection - Final project</title>
-</head>
-<body>
-    <h1>Emotion Detection</h1>
-    <form method="POST" action="/">
-        <label for="text">Text to analyse</label>
-        <input type="text" id="text" name="text" value="{{ text }}">
-        <button type="submit">Detect emotion</button>
-    </form>
-    <h2>Result</h2>
-    <p id="result">{{ result }}</p>
-    <h2>Static code analysis</h2>
-    <p id="analysis">pylint score: {{ score }}</p>
-</body>
-</html>
-"""
+INVALID_TEXT = "Invalid text! Please try again!"
 
 
 @lru_cache(maxsize=1)
@@ -57,25 +36,35 @@ def static_analysis():
     return analysis_report, analysis_score
 
 
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    """Render the form and show the emotion detected in the submitted text.
+@app.route("/emotionDetector")
+def sent_analyzer():
+    """Return the emotion scores and the dominant emotion of the given text.
 
-    :return: the rendered HTML page.
+    :return: the response for the browser script.
     """
-    text = request.form.get('text', '')
-    if not text.strip():
-        result = INVALID_TEXT
-    else:
-        detected = emotion_detector(text)
-        if isinstance(detected, dict):
-            result = ', '.join(
-                f'{name}: {value}' for name, value in detected.items())
-        else:
-            result = detected
-    report, score = static_analysis()
-    print(report)
-    return render_template_string(PAGE, text=text, result=result, score=score)
+    text_to_analyze = request.args.get('textToAnalyze')
+    if not text_to_analyze or not text_to_analyze.strip():
+        return INVALID_TEXT
+    response = emotion_detector(text_to_analyze)
+    if response['dominant_emotion'] is None:
+        return INVALID_TEXT
+    return (f"For the given statement, the system response is "
+            f"'anger': {response['anger']}, 'disgust': {response['disgust']}, "
+            f"'fear': {response['fear']}, 'joy': {response['joy']} and "
+            f"'sadness': {response['sadness']}. The dominant emotion is "
+            f"{response['dominant_emotion']}.")
+
+
+@app.route("/")
+def render_index_page():
+    """Render the page that holds the form of the application.
+
+    :return: the rendered index page.
+    """
+    analysis_report, analysis_score = static_analysis()
+    print(analysis_report)
+    print(f'pylint score for {__file__}: {analysis_score}/10')
+    return render_template('index.html')
 
 
 if __name__ == '__main__':
